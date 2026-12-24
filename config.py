@@ -1,0 +1,17 @@
+﻿CONFIG = {
+    "reddit_client_id":     "",
+    "reddit_client_secret": "",
+    "reddit_user_agent":    "AlgoTraderBot/1.0",
+    "capital":              100_000,
+    "risk_per_trade":       0.02,
+    "stop_loss_pct":        0.015,
+    "take_profit_pct":      0.04,
+    "swing_stop_loss":      0.04,
+    "swing_take_profit":    0.10,
+    "max_open_positions":   5,
+    "max_drawdown_pct":     0.99,
+    "backtest_days":        7,
+    "top_stocks_to_pick":   3,
+    "api_host":             "0.0.0.0",
+    "api_port":             8000,
+}

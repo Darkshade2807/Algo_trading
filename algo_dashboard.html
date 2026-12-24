@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AlgoTrader Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117; --card: #1a1d27; --border: #2a2d3a;
+    --text: #e2e8f0; --muted: #8892a4; --accent: #6c63ff;
+    --green: #10b981; --red: #ef4444; --amber: #f59e0b;
+    --blue: #3b82f6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; min-height: 100vh; }
+
+  .topbar { background: var(--card); border-bottom: 1px solid var(--border); padding: 14px 28px; display: flex; align-items: center; gap: 16px; }
+  .topbar h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+  .topbar .badge { background: #6c63ff22; color: var(--accent); font-size: 11px; padding: 3px 8px; border-radius: 20px; border: 1px solid #6c63ff44; }
+  .live-dot { width: 8px; height: 8px; background: var(--green); border-radius: 50%; animation: pulse 2s infinite; margin-left: auto; }
+  .live-label { font-size: 12px; color: var(--green); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+  /* Controls */
+  .controls { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; align-items: center; }
+  select, button { background: var(--card); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+  select:focus, button:focus { outline: 2px solid var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
+  button.primary:hover { background: #5a52e0; }
+  .controls label { font-size: 12px; color: var(--muted); }
+
+  /* KPI cards */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; }
+  .kpi .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 6px; }
+  .kpi .value { font-size: 22px; font-weight: 600; }
+  .kpi .delta { font-size: 12px; margin-top: 4px; }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+
+  /* Charts grid */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .grid3 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 20px; }
+  @media(max-width: 900px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .card h3 { font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 16px; text-transform: uppercase; letter-spacing: .5px; }
+  .chart-wrap { position: relative; }
+
+  /* Trade log table */
+  .trade-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .trade-table th { color: var(--muted); font-weight: 500; text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+  .trade-table td { padding: 9px 12px; border-bottom: 1px solid #1e2130; }
+  .trade-table tr:last-child td { border-bottom: none; }
+  .trade-table tr:hover td { background: #ffffff06; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+  .pill.win { background: #10b98122; color: var(--green); }
+  .pill.loss { background: #ef444422; color: var(--red); }
+  .pill.sl { background: #f59e0b22; color: var(--amber); }
+
+  /* Strategy selector tabs */
+  .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+  .tab { padding: 7px 16px; border-radius: 8px; border: 1px solid var(--border); font-size: 13px; cursor: pointer; background: transparent; color: var(--muted); transition: all .15s; }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
+
+  .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 32px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>⚡ AlgoTrader</h1>
+  <span class="badge">PAPER TRADING</span>
+  <div style="margin-left:auto;display:flex;align-items:center;gap:8px;">
+    <div class="live-dot"></div>
+    <span class="live-label">MOCK DATA</span>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- Controls -->
+  <div class="controls">
+    <div>
+      <label>Symbol</label><br>
+      <select id="symbolSelect" onchange="runBacktest()">
+        <option value="RELIANCE">RELIANCE</option>
+        <option value="TCS">TCS</option>
+        <option value="INFY">INFY</option>
+        <option value="HDFC">HDFC</option>
+        <option value="NIFTY50">NIFTY50</option>
+      </select>
+    </div>
+    <div>
+      <label>Capital (₹)</label><br>
+      <select id="capitalSelect" onchange="runBacktest()">
+        <option value="100000">1,00,000</option>
+        <option value="500000">5,00,000</option>
+        <option value="1000000">10,00,000</option>
+      </select>
+    </div>
+    <div>
+      <label>Stop Loss %</label><br>
+      <select id="slSelect" onchange="runBacktest()">
+        <option value="0.03">3%</option>
+        <option value="0.04" selected>4%</option>
+        <option value="0.05">5%</option>
+        <option value="0.07">7%</option>
+      </select>
+    </div>
+    <div>
+      <label>Take Profit %</label><br>
+      <select id="tpSelect" onchange="runBacktest()">
+        <option value="0.06">6%</option>
+        <option value="0.08" selected>8%</option>
+        <option value="0.10">10%</option>
+        <option value="0.15">15%</option>
+      </select>
+    </div>
+    <div style="align-self:flex-end">
+      <button class="primary" onclick="runBacktest()">▶ Run Backtest</button>
+    </div>
+  </div>
+
+  <!-- Strategy tabs -->
+  <div class="tabs">
+    <button class="tab active" id="tab-ma" onclick="switchTab('ma')">MA Crossover (10/30)</button>
+    <button class="tab" id="tab-rsi" onclick="switchTab('rsi')">RSI Mean Reversion</button>
+    <button class="tab" id="tab-compare" onclick="switchTab('compare')">📊 Compare Both</button>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpis" id="kpis"></div>
+
+  <!-- Charts -->
+  <div class="grid3">
+    <div class="card">
+      <h3>Price + Signals</h3>
+      <div class="chart-wrap"><canvas id="priceChart" height="180"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>Equity Curve</h3>
+      <div class="chart-wrap"><canvas id="equityChart" height="180"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Indicator (MA / RSI)</h3>
+      <div class="chart-wrap"><canvas id="indicatorChart" height="160"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>P&amp;L Distribution</h3>
+      <div class="chart-wrap"><canvas id="pnlChart" height="160"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Trade log -->
+  <div class="card">
+    <h3>Trade Log</h3>
+    <div id="tradeLog"></div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// MOCK DATA ENGINE (mirrors the Python code)
+// ═══════════════════════════════════════════
+
+const STOCKS = {
+  RELIANCE: { start: 2800, vol: 0.018, drift: 0.0003 },
+  TCS:      { start: 3900, vol: 0.015, drift: 0.0002 },
+  INFY:     { start: 1500, vol: 0.016, drift: 0.0002 },
+  HDFC:     { start: 1600, vol: 0.014, drift: 0.0001 },
+  NIFTY50:  { start: 22000, vol: 0.012, drift: 0.0002 },
+};
+
+// Seeded LCG random (mirrors numpy seed=42 behaviour approximately)
+function seededRandom(seed) {
+  let s = seed;
+  return () => { s = (s * 1664525 + 1013904223) & 0xffffffff; return (s >>> 0) / 0xffffffff; };
+}
+function boxMuller(rng) {
+  const u1 = rng(), u2 = rng();
+  return Math.sqrt(-2 * Math.log(u1 + 1e-10)) * Math.cos(2 * Math.PI * u2);
+}
+
+function generateOHLCV(symbol, days = 252, seed = 42) {
+  const p = STOCKS[symbol] || { start: 1000, vol: 0.018, drift: 0.0002 };
+  const rng = seededRandom(seed);
+  const dates = [], opens = [], highs = [], lows = [], closes = [], vols = [];
+
+  let d = new Date(2023, 0, 2);
+  let price = p.start;
+
+  while (dates.length < days) {
+    if (d.getDay() !== 0 && d.getDay() !== 6) {
+      const ret = p.drift + p.vol * boxMuller(rng);
+      price = price * Math.exp(ret);
+      const range = price * (0.005 + rng() * 0.02);
+      const open  = price * (0.995 + rng() * 0.01);
+      const high  = Math.max(open, price) + range * rng();
+      const low   = Math.min(open, price) - range * rng();
+      const vol   = Math.round(p.start * 100000 * (0.5 + 1.5 * rng()) * (1 + 3 * Math.abs(ret)));
+
+      dates.push(new Date(d));
+      opens.push(+open.toFixed(2));
+      highs.push(+high.toFixed(2));
+      lows.push(+low.toFixed(2));
+      closes.push(+price.toFixed(2));
+      vols.push(vol);
+    }
+    d.setDate(d.getDate() + 1);
+  }
+  return { dates, opens, highs, lows, closes, vols };
+}
+
+// ═══════════════════════════════════════════
+// INDICATORS
+// ═══════════════════════════════════════════
+
+function sma(arr, period) {
+  return arr.map((_, i) => {
+    if (i < period - 1) return null;
+    return arr.slice(i - period + 1, i + 1).reduce((a, b) => a + b, 0) / period;
+  });
+}
+
+function computeRSI(closes, period = 14) {
+  const rsi = Array(closes.length).fill(null);
+  for (let i = period; i < closes.length; i++) {
+    let gains = 0, losses = 0;
+    for (let j = i - period + 1; j <= i; j++) {
+      const d = closes[j] - closes[j - 1];
+      if (d > 0) gains += d; else losses -= d;
+    }
+    const rs = gains / (losses || 1e-10);
+    rsi[i] = 100 - 100 / (1 + rs);
+  }
+  return rsi;
+}
+
+// ═══════════════════════════════════════════
+// STRATEGIES
+// ═══════════════════════════════════════════
+
+function maSignals(closes, fast = 10, slow = 30) {
+  const fastMA = sma(closes, fast);
+  const slowMA = sma(closes, slow);
+  const signals = closes.map((_, i) => {
+    if (fastMA[i] === null || slowMA[i] === null) return 0;
+    const curr = fastMA[i] > slowMA[i] ? 1 : -1;
+    const prev = i > 0 && fastMA[i-1] !== null && slowMA[i-1] !== null
+      ? (fastMA[i-1] > slowMA[i-1] ? 1 : -1) : curr;
+    return curr !== prev ? curr : 0;
+  });
+  return { signals, fastMA, slowMA };
+}
+
+function rsiSignals(closes, period = 14, oversold = 35, overbought = 65) {
+  const rsi = computeRSI(closes, period);
+  const signals = closes.map((_, i) => {
+    if (rsi[i] === null || rsi[i-1] === null) return 0;
+    if (rsi[i] < oversold && rsi[i-1] >= oversold) return 1;
+    if (rsi[i] > overbought && rsi[i-1] <= overbought) return -1;
+    return 0;
+  });
+  return { signals, rsi };
+}
+
+// ═══════════════════════════════════════════
+// BACKTESTER
+// ═══════════════════════════════════════════
+
+function backtest(closes, dates, signals, capital, slPct, tpPct) {
+  let cash = capital, equity = capital;
+  const equityCurve = [], trades = [];
+  let position = null;
+
+  for (let i = 0; i < closes.length; i++) {
+    const price = closes[i];
+
+    // Check exits
+    if (position) {
+      const pct = (price - position.entry) / position.entry;
+      if (pct <= -slPct) {
+        const pnl = (price - position.entry) * position.qty;
+        cash += price * position.qty;
+        trades.push({ ...position, exit: price, exitDate: dates[i], reason: 'stop_loss', pnl: +pnl.toFixed(2) });
+        position = null;
+      } else if (pct >= tpPct) {
+        const pnl = (price - position.entry) * position.qty;
+        cash += price * position.qty;
+        trades.push({ ...position, exit: price, exitDate: dates[i], reason: 'take_profit', pnl: +pnl.toFixed(2) });
+        position = null;
+      }
+    }
+
+    // Open trade
+    if (signals[i] === 1 && !position && cash > price) {
+      const riskAmount = capital * 0.02;
+      const lossPerShare = price * slPct;
+      const qty = Math.max(1, Math.floor(riskAmount / lossPerShare));
+      if (qty * price <= cash) {
+        cash -= qty * price;
+        position = { entry: price, entryDate: dates[i], qty };
+      }
+    } else if (signals[i] === -1 && position) {
+      const pnl = (price - position.entry) * position.qty;
+      cash += price * position.qty;
+      trades.push({ ...position, exit: price, exitDate: dates[i], reason: 'signal_exit', pnl: +pnl.toFixed(2) });
+      position = null;
+    }
+
+    const unrealized = position ? (price - position.entry) * position.qty : 0;
+    equityCurve.push(+(cash + unrealized).toFixed(2));
+  }
+
+  // Close remaining
+  if (position) {
+    const price = closes[closes.length - 1];
+    const pnl = (price - position.entry) * position.qty;
+    cash += price * position.qty;
+    trades.push({ ...position, exit: price, exitDate: dates[dates.length-1], reason: 'end_of_test', pnl: +pnl.toFixed(2) });
+    equityCurve[equityCurve.length - 1] = +(cash).toFixed(2);
+  }
+
+  return { equityCurve, trades, finalCapital: equityCurve[equityCurve.length - 1] };
+}
+
+// ═══════════════════════════════════════════
+// CHART INSTANCES
+// ═══════════════════════════════════════════
+let charts = {};
+
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+const chartDefaults = {
+  responsive: true,
+  animation: false,
+  plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false, backgroundColor: '#1a1d27', borderColor: '#2a2d3a', borderWidth: 1, titleColor: '#e2e8f0', bodyColor: '#8892a4' } },
+  scales: {
+    x: { grid: { color: '#1e2130' }, ticks: { color: '#8892a4', font: { size: 11 }, maxTicksLimit: 8, maxRotation: 0 } },
+    y: { grid: { color: '#1e2130' }, ticks: { color: '#8892a4', font: { size: 11 } } }
+  }
+};
+
+function fmtDate(d) { return d.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' }); }
+function fmtINR(n) { return '₹' + Math.abs(n).toLocaleString('en-IN', { maximumFractionDigits: 0 }); }
+
+// ═══════════════════════════════════════════
+// MAIN RENDER
+// ═══════════════════════════════════════════
+
+let currentTab = 'ma';
+let lastData = null;
+
+function switchTab(tab) {
+  currentTab = tab;
+  ['ma','rsi','compare'].forEach(t => document.getElementById('tab-'+t).classList.toggle('active', t === tab));
+  if (lastData) renderTab(lastData);
+}
+
+function runBacktest() {
+  const symbol  = document.getElementById('symbolSelect').value;
+  const capital = +document.getElementById('capitalSelect').value;
+  const slPct   = +document.getElementById('slSelect').value;
+  const tpPct   = +document.getElementById('tpSelect').value;
+
+  const raw = generateOHLCV(symbol, 252);
+  const { dates, closes } = raw;
+
+  const maRes  = maSignals(closes);
+  const rsiRes = rsiSignals(closes);
+
+  const maBT  = backtest(closes, dates, maRes.signals,  capital, slPct, tpPct);
+  const rsiBT = backtest(closes, dates, rsiRes.signals, capital, slPct, tpPct);
+
+  lastData = { symbol, capital, slPct, tpPct, raw, maRes, rsiRes, maBT, rsiBT };
+  renderTab(lastData);
+}
+
+function renderTab(data) {
+  const { symbol, capital, raw, maRes, rsiRes, maBT, rsiBT } = data;
+  const { dates, closes } = raw;
+  const labels = dates.map(fmtDate);
+
+  const isMA      = currentTab === 'ma' || currentTab === 'compare';
+  const isRSI     = currentTab === 'rsi' || currentTab === 'compare';
+  const activeRes = currentTab === 'rsi' ? rsiBT : maBT;
+  const activeSignals = currentTab === 'rsi' ? rsiRes.signals : maRes.signals;
+
+  // KPIs
+  const wins = activeRes.trades.filter(t => t.pnl > 0);
+  const losses = activeRes.trades.filter(t => t.pnl <= 0);
+  const totalPnl = activeRes.trades.reduce((s, t) => s + t.pnl, 0);
+  const ret = ((activeRes.finalCapital - capital) / capital * 100).toFixed(2);
+  const winRate = activeRes.trades.length ? (wins.length / activeRes.trades.length * 100).toFixed(0) : 0;
+
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi"><div class="label">Final Capital</div><div class="value">${fmtINR(activeRes.finalCapital)}</div><div class="delta ${ret >= 0 ? 'pos' : 'neg'}">${ret >= 0 ? '+' : ''}${ret}% return</div></div>
+    <div class="kpi"><div class="label">Total P&amp;L</div><div class="value ${totalPnl >= 0 ? 'pos' : 'neg'}">${totalPnl >= 0 ? '+' : ''}${fmtINR(totalPnl)}</div><div class="delta ${totalPnl >= 0 ? 'pos' : 'neg'}">${wins.length} wins · ${losses.length} losses</div></div>
+    <div class="kpi"><div class="label">Win Rate</div><div class="value">${winRate}%</div><div class="delta muted">${activeRes.trades.length} trades</div></div>
+    <div class="kpi"><div class="label">Avg Win</div><div class="value pos">${wins.length ? fmtINR(wins.reduce((s,t)=>s+t.pnl,0)/wins.length) : '—'}</div></div>
+    <div class="kpi"><div class="label">Avg Loss</div><div class="value neg">${losses.length ? fmtINR(losses.reduce((s,t)=>s+t.pnl,0)/losses.length) : '—'}</div></div>
+    <div class="kpi"><div class="label">Symbol</div><div class="value" style="font-size:16px">${symbol}</div><div class="delta muted">${dates[0].toLocaleDateString('en-IN')} → ${dates[dates.length-1].toLocaleDateString('en-IN')}</div></div>
+  `;
+
+  // Price chart with buy/sell markers
+  destroyChart('price');
+  const priceCtx = document.getElementById('priceChart').getContext('2d');
+  const buyPoints  = dates.map((_, i) => activeSignals[i] === 1  ? closes[i] : null);
+  const sellPoints = dates.map((_, i) => activeSignals[i] === -1 ? closes[i] : null);
+
+  charts.price = new Chart(priceCtx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Price', data: closes, borderColor: '#6c63ff', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
+        { label: 'Buy',  data: buyPoints,  type: 'scatter', pointStyle: 'triangle', pointRadius: 8, backgroundColor: '#10b981', borderColor: '#10b981' },
+        { label: 'Sell', data: sellPoints, type: 'scatter', pointStyle: 'triangle', pointRadius: 8, rotation: 180, backgroundColor: '#ef4444', borderColor: '#ef4444' },
+        ...(isMA ? [
+          { label: 'Fast MA', data: maRes.fastMA, borderColor: '#f59e0b', borderWidth: 1, pointRadius: 0, borderDash: [4,3], tension: 0.3, fill: false },
+          { label: 'Slow MA', data: maRes.slowMA, borderColor: '#3b82f6', borderWidth: 1, pointRadius: 0, borderDash: [4,3], tension: 0.3, fill: false },
+        ] : []),
+      ]
+    },
+    options: { ...chartDefaults, plugins: { ...chartDefaults.plugins, legend: { display: isMA, labels: { color: '#8892a4', font: { size: 11 }, boxWidth: 16 } } } }
+  });
+
+  // Equity curve
+  destroyChart('equity');
+  const eqCtx = document.getElementById('equityChart').getContext('2d');
+  const datasets = [];
+  if (currentTab !== 'rsi') datasets.push({ label: 'MA Crossover', data: maBT.equityCurve, borderColor: '#6c63ff', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false });
+  if (currentTab !== 'ma') datasets.push({ label: 'RSI', data: rsiBT.equityCurve, borderColor: '#f59e0b', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false });
+
+  charts.equity = new Chart(eqCtx, {
+    type: 'line', data: { labels, datasets },
+    options: { ...chartDefaults, plugins: { ...chartDefaults.plugins, legend: { display: currentTab === 'compare', labels: { color: '#8892a4', font: { size: 11 }, boxWidth: 16 } } } }
+  });
+
+  // Indicator chart
+  destroyChart('indicator');
+  const indCtx = document.getElementById('indicatorChart').getContext('2d');
+  if (currentTab === 'rsi') {
+    charts.indicator = new Chart(indCtx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'RSI', data: rsiRes.rsi, borderColor: '#6c63ff', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
+          { label: 'Oversold (35)',  data: Array(closes.length).fill(35), borderColor: '#10b98166', borderWidth: 1, pointRadius: 0, borderDash: [4,3] },
+          { label: 'Overbought (65)', data: Array(closes.length).fill(65), borderColor: '#ef444466', borderWidth: 1, pointRadius: 0, borderDash: [4,3] },
+        ]
+      },
+      options: { ...chartDefaults, scales: { ...chartDefaults.scales, y: { ...chartDefaults.scales.y, min: 0, max: 100 } }, plugins: { ...chartDefaults.plugins, legend: { display: true, labels: { color: '#8892a4', font: { size: 11 }, boxWidth: 16 } } } }
+    });
+  } else {
+    charts.indicator = new Chart(indCtx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Fast MA (10)', data: maRes.fastMA, borderColor: '#f59e0b', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
+          { label: 'Slow MA (30)', data: maRes.slowMA, borderColor: '#3b82f6', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
+        ]
+      },
+      options: { ...chartDefaults, plugins: { ...chartDefaults.plugins, legend: { display: true, labels: { color: '#8892a4', font: { size: 11 }, boxWidth: 16 } } } }
+    });
+  }
+
+  // P&L distribution bar chart
+  destroyChart('pnl');
+  const pnlCtx = document.getElementById('pnlChart').getContext('2d');
+  const allTrades = currentTab === 'compare' ? [...maBT.trades, ...rsiBT.trades] : activeRes.trades;
+  const buckets = {};
+  allTrades.forEach(t => {
+    const b = Math.round(t.pnl / 500) * 500;
+    buckets[b] = (buckets[b] || 0) + 1;
+  });
+  const bKeys = Object.keys(buckets).map(Number).sort((a,b)=>a-b);
+
+  charts.pnl = new Chart(pnlCtx, {
+    type: 'bar',
+    data: {
+      labels: bKeys.map(k => (k >= 0 ? '+' : '') + fmtINR(k)),
+      datasets: [{ data: bKeys.map(k => buckets[k]), backgroundColor: bKeys.map(k => k >= 0 ? '#10b98166' : '#ef444466'), borderColor: bKeys.map(k => k >= 0 ? '#10b981' : '#ef4444'), borderWidth: 1, borderRadius: 4 }]
+    },
+    options: { ...chartDefaults, plugins: { ...chartDefaults.plugins, legend: { display: false } } }
+  });
+
+  // Trade log
+  const trades = currentTab === 'compare' ? [...maBT.trades.map(t=>({...t,strat:'MA'})), ...rsiBT.trades.map(t=>({...t,strat:'RSI'}))] : activeRes.trades;
+  if (!trades.length) {
+    document.getElementById('tradeLog').innerHTML = '<div class="empty">No trades executed with current settings. Try adjusting Stop Loss or Take Profit.</div>';
+    return;
+  }
+  const rows = [...trades].reverse().map(t => `
+    <tr>
+      ${currentTab === 'compare' ? `<td><span class="pill" style="background:#6c63ff22;color:#6c63ff">${t.strat}</span></td>` : ''}
+      <td>${t.entryDate.toLocaleDateString('en-IN')}</td>
+      <td>${t.exitDate.toLocaleDateString('en-IN')}</td>
+      <td>₹${t.entry.toLocaleString('en-IN')}</td>
+      <td>₹${t.exit.toLocaleString('en-IN')}</td>
+      <td>${t.qty}</td>
+      <td class="${t.pnl >= 0 ? 'pos' : 'neg'}">${t.pnl >= 0 ? '+' : ''}₹${Math.abs(t.pnl).toLocaleString('en-IN')}</td>
+      <td><span class="pill ${t.reason === 'stop_loss' ? 'sl' : t.pnl >= 0 ? 'win' : 'loss'}">${t.reason.replace('_', ' ')}</span></td>
+    </tr>
+  `).join('');
+
+  document.getElementById('tradeLog').innerHTML = `
+    <table class="trade-table">
+      <thead><tr>
+        ${currentTab === 'compare' ? '<th>Strategy</th>' : ''}
+        <th>Entry Date</th><th>Exit Date</th><th>Entry</th><th>Exit</th><th>Qty</th><th>P&amp;L</th><th>Reason</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+}
+
+// Init
+runBacktest();
+</script>
+</body>
+</html>

@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AlgoTrader — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:       #080b10;
+  --surface:  #0e1319;
+  --card:     #111820;
+  --border:   #1e2a35;
+  --border2:  #243040;
+  --text:     #d4e4f0;
+  --muted:    #4a6070;
+  --accent:   #00d4ff;
+  --accent2:  #0088bb;
+  --green:    #00e676;
+  --red:      #ff4444;
+  --amber:    #ffaa00;
+  --purple:   #9c6cff;
+  --mono:     'JetBrains Mono', monospace;
+  --sans:     'Syne', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Scan line overlay */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,212,255,.015) 2px, rgba(0,212,255,.015) 4px);
+  pointer-events: none; z-index: 9999;
+}
+
+/* ── TOPBAR ── */
+.topbar {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(8,11,16,.95);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 16px;
+  padding: 0 24px; height: 52px;
+}
+.logo { font-family: var(--sans); font-size: 16px; font-weight: 800; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; }
+.logo span { color: var(--text); }
+
+.api-bar { display: flex; align-items: center; gap: 8px; margin-left: 24px; }
+.api-bar input {
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--text); font-family: var(--mono); font-size: 12px;
+  padding: 6px 12px; border-radius: 4px; width: 220px; outline: none;
+  transition: border .15s;
+}
+.api-bar input:focus { border-color: var(--accent); }
+.btn-connect {
+  background: var(--accent); color: var(--bg); border: none;
+  font-family: var(--mono); font-size: 11px; font-weight: 700;
+  padding: 6px 16px; border-radius: 4px; cursor: pointer;
+  letter-spacing: 1px; text-transform: uppercase;
+  transition: all .15s;
+}
+.btn-connect:hover { background: #33ddff; }
+.btn-connect.connected { background: var(--green); color: #000; }
+.btn-connect.loading { background: var(--amber); color: #000; }
+
+.status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--muted); margin-left: auto;
+  transition: background .3s;
+}
+.status-dot.ok  { background: var(--green); box-shadow: 0 0 8px var(--green); animation: blink 2s infinite; }
+.status-dot.err { background: var(--red); }
+.status-label { font-size: 11px; color: var(--muted); }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* ── LAYOUT ── */
+.layout { display: flex; height: calc(100vh - 52px); }
+
+/* Sidebar */
+.sidebar {
+  width: 200px; flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 20px 0;
+  overflow-y: auto;
+}
+.sidebar-group { margin-bottom: 20px; }
+.sidebar-label { font-size: 9px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; padding: 0 16px 8px; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 16px; cursor: pointer;
+  color: var(--muted); font-size: 12px;
+  transition: all .1s; border-left: 2px solid transparent;
+}
+.nav-item:hover { color: var(--text); background: rgba(0,212,255,.04); }
+.nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(0,212,255,.06); }
+.nav-item .icon { font-size: 14px; width: 18px; }
+
+/* Main content */
+.main { flex: 1; overflow-y: auto; padding: 24px; }
+
+/* Pages */
+.page { display: none; }
+.page.active { display: block; }
+
+/* ── CARDS ── */
+.page-title { font-family: var(--sans); font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 20px; letter-spacing: -.3px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 12px; margin-bottom: 20px; }
+.kpi {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 8px; padding: 16px 18px;
+  transition: border-color .2s;
+}
+.kpi:hover { border-color: var(--border2); }
+.kpi .kpi-label { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.kpi .kpi-value { font-family: var(--sans); font-size: 24px; font-weight: 700; }
+.kpi .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+.pos { color: var(--green); } .neg { color: var(--red); } .neu { color: var(--amber); }
+
+.card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 8px; padding: 18px 20px; margin-bottom: 16px;
+}
+.card-title {
+  font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 14px;
+  display: flex; align-items: center; gap: 8px;
+}
+.card-title::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media(max-width:900px){ .grid2 { grid-template-columns: 1fr; } }
+
+/* ── TABLE ── */
+table { width: 100%; border-collapse: collapse; }
+th { font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); font-weight: 500; }
+td { padding: 10px 12px; border-bottom: 1px solid rgba(30,42,53,.5); font-size: 12px; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(0,212,255,.02); }
+
+.pill { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 10px; font-weight: 600; letter-spacing: .5px; }
+.pill.green  { background: rgba(0,230,118,.15); color: var(--green); }
+.pill.red    { background: rgba(255,68,68,.15);  color: var(--red); }
+.pill.amber  { background: rgba(255,170,0,.15);  color: var(--amber); }
+.pill.blue   { background: rgba(0,212,255,.12);  color: var(--accent); }
+.pill.purple { background: rgba(156,108,255,.15);color: var(--purple); }
+
+/* ── FORMS ── */
+.form-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.field select, .field input {
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--text); font-family: var(--mono); font-size: 12px;
+  padding: 7px 10px; border-radius: 4px; outline: none;
+  transition: border .15s; min-width: 130px;
+}
+.field select:focus, .field input:focus { border-color: var(--accent); }
+.btn {
+  background: transparent; border: 1px solid var(--accent);
+  color: var(--accent); font-family: var(--mono); font-size: 11px;
+  font-weight: 600; padding: 7px 18px; border-radius: 4px;
+  cursor: pointer; letter-spacing: 1px; text-transform: uppercase;
+  transition: all .15s;
+}
+.btn:hover { background: var(--accent); color: var(--bg); }
+.btn.danger { border-color: var(--red); color: var(--red); }
+.btn.danger:hover { background: var(--red); color: #fff; }
+.btn.solid { background: var(--accent); color: var(--bg); }
+
+/* ── EQUITY CHART ── */
+.chart-wrap { position: relative; height: 140px; margin-top: 8px; }
+canvas { width: 100% !important; }
+
+/* ── LOADING / EMPTY ── */
+.empty { color: var(--muted); text-align: center; padding: 32px; font-size: 12px; }
+.loading-bar {
+  height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  background-size: 200% 100%; animation: shimmer 1.2s infinite;
+  border-radius: 1px; margin-bottom: 16px;
+}
+@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+/* ── RANK BADGE ── */
+.rank { font-family: var(--sans); font-weight: 800; font-size: 18px; color: var(--muted); width: 28px; }
+.rank.r1 { color: #ffd700; }
+.rank.r2 { color: #c0c0c0; }
+.rank.r3 { color: #cd7f32; }
+
+/* Notification toast */
+.toast {
+  position: fixed; bottom: 24px; right: 24px;
+  background: var(--card); border: 1px solid var(--border);
+  padding: 12px 18px; border-radius: 6px; font-size: 12px;
+  z-index: 9998; transform: translateY(80px); opacity: 0;
+  transition: all .3s; pointer-events: none;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.ok  { border-color: var(--green); color: var(--green); }
+.toast.err { border-color: var(--red);   color: var(--red); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">Algo<span>Trader</span></div>
+  <div class="api-bar">
+    <input type="text" id="apiUrl" value="http://localhost:8000" placeholder="API URL"/>
+    <button class="btn-connect" id="btnConnect" onclick="toggleConnect()">Connect</button>
+  </div>
+  <div style="margin-left:auto;display:flex;align-items:center;gap:8px;">
+    <div class="status-dot" id="statusDot"></div>
+    <span class="status-label" id="statusLabel">Disconnected</span>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-group">
+      <div class="sidebar-label">Monitor</div>
+      <div class="nav-item active" onclick="showPage('overview')"><span class="icon">◈</span> Overview</div>
+      <div class="nav-item" onclick="showPage('leaderboard')"><span class="icon">⬡</span> Leaderboard</div>
+      <div class="nav-item" onclick="showPage('screener')"><span class="icon">◎</span> Screener</div>
+      <div class="nav-item" onclick="showPage('sentiment')"><span class="icon">◉</span> Sentiment</div>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Trading</div>
+      <div class="nav-item" onclick="showPage('backtest')"><span class="icon">▷</span> Backtest</div>
+      <div class="nav-item" onclick="showPage('papertrade')"><span class="icon">◫</span> Paper Trade</div>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Config</div>
+      <div class="nav-item" onclick="showPage('bots')"><span class="icon">⬡</span> Manage Bots</div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- OVERVIEW -->
+    <div class="page active" id="page-overview">
+      <div class="page-title">Overview</div>
+      <div class="kpi-grid" id="overviewKPIs">
+        <div class="kpi"><div class="kpi-label">Server</div><div class="kpi-value neu" id="kpi-server">—</div></div>
+        <div class="kpi"><div class="kpi-label">Active Bots</div><div class="kpi-value" id="kpi-bots">—</div></div>
+        <div class="kpi"><div class="kpi-label">Top Pick</div><div class="kpi-value pos" id="kpi-toppick">—</div></div>
+        <div class="kpi"><div class="kpi-label">Best Bot (7d)</div><div class="kpi-value pos" id="kpi-bestbot">—</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-title">Active Strategies</div>
+          <div id="overviewStrategies"><div class="empty">Connect to server first</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Quick Compare (7 Days)</div>
+          <div id="overviewCompare"><div class="empty">—</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEADERBOARD -->
+    <div class="page" id="page-leaderboard">
+      <div class="page-title">Bot Leaderboard</div>
+      <div class="form-row">
+        <div class="field"><label>Period (days)</label>
+          <select id="lb-days"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="90">90 days</option></select>
+        </div>
+        <button class="btn solid" onclick="loadLeaderboard()">▶ Run</button>
+      </div>
+      <div id="leaderboardContent"><div class="empty">Connect and click Run</div></div>
+    </div>
+
+    <!-- SCREENER -->
+    <div class="page" id="page-screener">
+      <div class="page-title">Stock Screener</div>
+      <div class="form-row">
+        <div class="field"><label>Top N</label>
+          <select id="sc-topn"><option value="3">Top 3</option><option value="5">Top 5</option><option value="10">Top 10</option></select>
+        </div>
+        <button class="btn solid" onclick="loadScreener()">▶ Screen Now</button>
+      </div>
+      <div id="screenerContent"><div class="empty">Connect and click Screen Now</div></div>
+    </div>
+
+    <!-- SENTIMENT -->
+    <div class="page" id="page-sentiment">
+      <div class="page-title">Reddit Sentiment</div>
+      <button class="btn solid" style="margin-bottom:16px" onclick="loadSentiment()">▶ Fetch Sentiment</button>
+      <div id="sentimentContent"><div class="empty">Connect and fetch</div></div>
+    </div>
+
+    <!-- BACKTEST -->
+    <div class="page" id="page-backtest">
+      <div class="page-title">Backtest</div>
+      <div class="card">
+        <div class="card-title">Run Backtest</div>
+        <div class="form-row">
+          <div class="field"><label>Strategy</label>
+            <select id="bt-strategy"><option value="">Loading...</option></select>
+          </div>
+          <div class="field"><label>Symbol</label>
+            <select id="bt-symbol">
+              <option>RELIANCE</option><option>TCS</option><option>INFY</option>
+              <option>HDFC</option><option>NIFTY50</option><option>BAJFINANCE</option>
+              <option>TATAMOTORS</option><option>ADANIENT</option>
+            </select>
+          </div>
+          <div class="field"><label>Days</label>
+            <select id="bt-days"><option value="7">7</option><option value="14">14</option><option value="30">30</option><option value="90">90</option><option value="365">365</option></select>
+          </div>
+          <div class="field"><label>Type</label>
+            <select id="bt-type"><option value="INTRADAY">Intraday</option><option value="SWING">Swing</option></select>
+          </div>
+          <button class="btn solid" onclick="runBacktest()">▶ Run</button>
+        </div>
+      </div>
+      <div id="backtestResult"></div>
+    </div>
+
+    <!-- PAPER TRADE -->
+    <div class="page" id="page-papertrade">
+      <div class="page-title">Paper Trading</div>
+      <div class="card">
+        <div class="card-title">Start Paper Trade</div>
+        <div class="form-row">
+          <div class="field"><label>Strategy</label>
+            <select id="pt-strategy"><option value="">Loading...</option></select>
+          </div>
+          <div class="field"><label>Symbol</label>
+            <select id="pt-symbol">
+              <option>RELIANCE</option><option>TCS</option><option>INFY</option>
+              <option>HDFC</option><option>BAJFINANCE</option><option>TATAMOTORS</option>
+            </select>
+          </div>
+          <div class="field"><label>Capital (₹)</label>
+            <input type="number" id="pt-capital" value="100000"/>
+          </div>
+          <button class="btn solid" onclick="startPaperTrade()">▶ Start</button>
+        </div>
+      </div>
+      <div class="card" style="margin-top:0">
+        <div class="card-title">Active Paper Trades</div>
+        <div id="paperTradeStatus"><div class="empty">No active paper trades</div></div>
+      </div>
+    </div>
+
+    <!-- MANAGE BOTS -->
+    <div class="page" id="page-bots">
+      <div class="page-title">Manage Bots</div>
+      <div class="card">
+        <div class="card-title">Add New Bot</div>
+        <div class="form-row">
+          <div class="field"><label>Name</label><input type="text" id="nb-name" placeholder="my_rsi_bot"/></div>
+          <div class="field"><label>Type</label>
+            <select id="nb-type" onchange="updateParamHint()">
+              <option value="rsi">RSI Mean Reversion</option>
+              <option value="ma_crossover">MA Crossover</option>
+              <option value="intraday_momentum">Intraday Momentum</option>
+              <option value="vwap_orb">VWAP + ORB</option>
+            </select>
+          </div>
+          <div class="field"><label>Params (JSON)</label><input type="text" id="nb-params" style="width:220px" placeholder='{"period":10,"oversold":35}'/></div>
+          <button class="btn solid" onclick="addBot()">+ Add</button>
+        </div>
+        <div style="font-size:11px;color:var(--muted)" id="paramHint">RSI params: period, oversold, overbought</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Registered Bots</div>
+        <div id="botsList"><div class="empty">Connect to load bots</div></div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /layout -->
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════
+let API = 'http://localhost:8000';
+let connected = false;
+let charts = {};
+
+// ═══════════════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════════════
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════════
+// API HELPERS
+// ═══════════════════════════════════════════════════════════
+async function apiFetch(path, method='GET', body=null) {
+  const opts = { method, headers: {'Content-Type':'application/json'} };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(API + path, opts);
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+  return res.json();
+}
+
+function toast(msg, type='ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show ' + type;
+  setTimeout(() => t.className = 'toast', 3000);
+}
+
+function fmtINR(n) {
+  if (n === undefined || n === null || n === 'error') return '—';
+  const abs = Math.abs(+n);
+  const sign = +n < 0 ? '-' : '+';
+  return (n < 0 ? '-' : '+') + '₹' + abs.toLocaleString('en-IN', {maximumFractionDigits:0});
+}
+
+function colorClass(n) { return +n > 0 ? 'pos' : +n < 0 ? 'neg' : 'neu'; }
+
+// ═══════════════════════════════════════════════════════════
+// CONNECT / DISCONNECT
+// ═══════════════════════════════════════════════════════════
+async function toggleConnect() {
+  if (connected) { disconnect(); return; }
+  API = document.getElementById('apiUrl').value.replace(/\/$/, '');
+  const btn = document.getElementById('btnConnect');
+  btn.textContent = 'Connecting...'; btn.className = 'btn-connect loading';
+  try {
+    const data = await apiFetch('/');
+    connected = true;
+    btn.textContent = 'Connected ✓'; btn.className = 'btn-connect connected';
+    document.getElementById('statusDot').className = 'status-dot ok';
+    document.getElementById('statusLabel').textContent = 'Connected';
+    toast('Connected to AlgoTrader API v' + data.version, 'ok');
+    loadOverview();
+    populateStrategyDropdowns();
+  } catch(e) {
+    btn.textContent = 'Connect'; btn.className = 'btn-connect';
+    document.getElementById('statusDot').className = 'status-dot err';
+    document.getElementById('statusLabel').textContent = 'Error';
+    toast('Cannot reach ' + API + ' — is uvicorn running?', 'err');
+  }
+}
+
+function disconnect() {
+  connected = false;
+  document.getElementById('btnConnect').textContent = 'Connect';
+  document.getElementById('btnConnect').className = 'btn-connect';
+  document.getElementById('statusDot').className = 'status-dot';
+  document.getElementById('statusLabel').textContent = 'Disconnected';
+}
+
+// ═══════════════════════════════════════════════════════════
+// OVERVIEW
+// ═══════════════════════════════════════════════════════════
+async function loadOverview() {
+  if (!connected) return;
+  try {
+    const [health, strategies, screener, compare] = await Promise.all([
+      apiFetch('/'),
+      apiFetch('/strategies'),
+      apiFetch('/screener?top_n=1'),
+      apiFetch('/compare?days=7'),
+    ]);
+
+    document.getElementById('kpi-server').textContent = 'Online v' + health.version;
+    document.getElementById('kpi-bots').textContent = strategies.strategies.length;
+
+    const top = screener.top_picks?.[0];
+    if (top) document.getElementById('kpi-toppick').textContent = top.symbol + ' ' + top.trade_type;
+
+    const best = compare.leaderboard?.[0];
+    if (best) {
+      document.getElementById('kpi-bestbot').textContent = best.strategy;
+      document.getElementById('kpi-bestbot').className = 'kpi-value ' + colorClass(best.week_pnl);
+    }
+
+    // Strategies list
+    document.getElementById('overviewStrategies').innerHTML = `
+      <table><thead><tr><th>Name</th><th>Type</th><th>Params</th></tr></thead><tbody>
+      ${strategies.strategies.map(s => `
+        <tr><td>${s.name}</td><td><span class="pill blue">${s.type}</span></td>
+        <td style="color:var(--muted);font-size:11px">${JSON.stringify(s.params)}</td></tr>
+      `).join('')}
+      </tbody></table>`;
+
+    // Quick compare
+    document.getElementById('overviewCompare').innerHTML = `
+      <table><thead><tr><th>#</th><th>Strategy</th><th>7d P&L</th></tr></thead><tbody>
+      ${compare.leaderboard.map((b,i) => `
+        <tr><td><span class="rank r${i+1}">${['🥇','🥈','🥉',''][Math.min(i,3)]}</span></td>
+        <td>${b.strategy}</td>
+        <td class="${colorClass(b.week_pnl)}">${fmtINR(b.week_pnl)}</td></tr>
+      `).join('')}
+      </tbody></table>`;
+
+  } catch(e) { toast('Overview load failed: ' + e.message, 'err'); }
+}
+
+// ═══════════════════════════════════════════════════════════
+// LEADERBOARD
+// ═══════════════════════════════════════════════════════════
+async function loadLeaderboard() {
+  if (!connected) { toast('Connect first', 'err'); return; }
+  const days = document.getElementById('lb-days').value;
+  const el = document.getElementById('leaderboardContent');
+  el.innerHTML = '<div class="loading-bar"></div>';
+  try {
+    const data = await apiFetch(`/compare?days=${days}`);
+    el.innerHTML = data.leaderboard.map((b, i) => `
+      <div class="card" style="margin-bottom:12px">
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:12px">
+          <span class="rank r${i+1}">${['🥇','🥈','🥉','4'][Math.min(i,3)]}</span>
+          <div>
+            <div style="font-family:var(--sans);font-weight:700;font-size:15px">${b.strategy}</div>
+            <div style="font-size:11px;color:var(--muted)">${b.type}</div>
+          </div>
+          <div style="margin-left:auto;text-align:right">
+            <div class="kpi-value ${colorClass(b.week_pnl)}" style="font-size:20px">${fmtINR(b.week_pnl)}</div>
+            <div style="font-size:10px;color:var(--muted)">${days}-day P&L</div>
+          </div>
+        </div>
+        <table><thead><tr><th>Symbol</th><th>Type</th><th>Trades</th><th>Week P&L</th><th>Year P&L</th></tr></thead><tbody>
+        ${(b.per_stock||[]).map(s => `<tr>
+          <td>${s.symbol||'—'}</td>
+          <td><span class="pill ${s.trade_type==='INTRADAY'?'amber':'purple'}">${s.trade_type||'—'}</span></td>
+          <td>${s.trades||0}</td>
+          <td class="${colorClass(s.week_pnl)}">${fmtINR(s.week_pnl)}</td>
+          <td class="${colorClass(s.total_pnl)}">${fmtINR(s.total_pnl)}</td>
+        </tr>`).join('')}
+        </tbody></table>
+      </div>`).join('');
+  } catch(e) { el.innerHTML = `<div class="empty">Error: ${e.message}</div>`; }
+}
+
+// ═══════════════════════════════════════════════════════════
+// SCREENER
+// ═══════════════════════════════════════════════════════════
+async function loadScreener() {
+  if (!connected) { toast('Connect first', 'err'); return; }
+  const topn = document.getElementById('sc-topn').value;
+  const el = document.getElementById('screenerContent');
+  el.innerHTML = '<div class="loading-bar"></div>';
+  try {
+    const data = await apiFetch(`/screener?top_n=${topn}`);
+    const all = data.all_stocks || [];
+    el.innerHTML = `
+      <div style="font-size:11px;color:var(--muted);margin-bottom:12px">
+        Screened ${data.universe} stocks · ${new Date(data.timestamp).toLocaleTimeString()}
+      </div>
+      <table><thead><tr>
+        <th>Symbol</th><th>Price</th><th>Momentum</th><th>Volatility</th>
+        <th>Vol Ratio</th><th>RSI</th><th>Score</th><th>Type</th><th>Signal</th>
+      </tr></thead><tbody>
+      ${all.map(s => s.error ? '' : `<tr ${data.top_picks?.some(p=>p.symbol===s.symbol)?'style="background:rgba(0,212,255,.04)"':''}>
+        <td style="font-weight:600">${s.symbol}</td>
+        <td>₹${(s.last_price||0).toLocaleString('en-IN')}</td>
+        <td class="${colorClass(s.momentum)}">${s.momentum>0?'+':''}${s.momentum}%</td>
+        <td>${s.volatility}%</td>
+        <td class="${s.volume_ratio>1.5?'pos':'neu'}">${s.volume_ratio}x</td>
+        <td class="${s.rsi>65?'neg':s.rsi<35?'pos':'neu'}">${s.rsi}</td>
+        <td style="font-weight:600">${s.composite_score}</td>
+        <td><span class="pill ${s.trade_type==='INTRADAY'?'amber':s.trade_type==='SWING'?'purple':'red'}">${s.trade_type}</span></td>
+        <td><span class="pill ${s.recommendation.includes('BUY')?'green':'red'}">${s.recommendation}</span></td>
+      </tr>`).join('')}
+      </tbody></table>`;
+  } catch(e) { el.innerHTML = `<div class="empty">Error: ${e.message}</div>`; }
+}
+
+// ═══════════════════════════════════════════════════════════
+// SENTIMENT
+// ═══════════════════════════════════════════════════════════
+async function loadSentiment() {
+  if (!connected) { toast('Connect first', 'err'); return; }
+  const el = document.getElementById('sentimentContent');
+  el.innerHTML = '<div class="loading-bar"></div>';
+  try {
+    const data = await apiFetch('/sentiment');
+    const stocks = Object.entries(data.stocks || {});
+    el.innerHTML = `
+      <div style="font-size:11px;color:var(--muted);margin-bottom:14px">
+        Source: <span class="pill blue">${data.source}</span>
+        &nbsp;·&nbsp; ${new Date(data.timestamp).toLocaleTimeString()}
+        ${data.note ? `&nbsp;·&nbsp; <span style="color:var(--amber)">${data.note}</span>` : ''}
+      </div>
+      <div class="grid2">
+        <div>
+          <table><thead><tr><th>Stock</th><th>Signal</th><th>Score</th><th>Mentions</th></tr></thead><tbody>
+          ${stocks.map(([sym,info]) => `<tr>
+            <td style="font-weight:600">${sym}</td>
+            <td><span class="pill ${info.signal==='bullish'?'green':info.signal==='bearish'?'red':'amber'}">${info.signal}</span></td>
+            <td class="${colorClass(info.sentiment_score)}">${info.sentiment_score}</td>
+            <td style="color:var(--muted)">${info.mention_count}</td>
+          </tr>`).join('')}
+          </tbody></table>
+        </div>
+        <div>
+          <div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:10px">Strategies Extracted from Reddit</div>
+          ${(data.strategies||[]).slice(0,8).map(s => `
+            <div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)">
+              <span class="pill purple">${s.type}</span>
+              <span style="color:var(--muted);font-size:11px">${JSON.stringify(s).replace(/["{}/]/g,'').replace('type:'+s.type,'').trim()}</span>
+            </div>`).join('')}
+        </div>
+      </div>`;
+  } catch(e) { el.innerHTML = `<div class="empty">Error: ${e.message}</div>`; }
+}
+
+// ═══════════════════════════════════════════════════════════
+// BACKTEST
+// ═══════════════════════════════════════════════════════════
+async function runBacktest() {
+  if (!connected) { toast('Connect first', 'err'); return; }
+  const strategy = document.getElementById('bt-strategy').value;
+  const symbol   = document.getElementById('bt-symbol').value;
+  const days     = document.getElementById('bt-days').value;
+  const type     = document.getElementById('bt-type').value;
+  const el       = document.getElementById('backtestResult');
+  el.innerHTML   = '<div class="loading-bar"></div>';
+  try {
+    const d = await apiFetch(`/backtest/${strategy}/${symbol}?days=${days}&trade_type=${type}`);
+    const m = d.metrics || {};
+    const tl = d.trade_log || [];
+
+    // Destroy old chart
+    if (charts.bt) { charts.bt.destroy(); delete charts.bt; }
+
+    el.innerHTML = `
+      <div class="kpi-grid" style="margin-bottom:16px">
+        <div class="kpi"><div class="kpi-label">7d P&L</div><div class="kpi-value ${colorClass(d.week_pnl)}">${fmtINR(d.week_pnl)}</div></div>
+        <div class="kpi"><div class="kpi-label">Total P&L</div><div class="kpi-value ${colorClass(m.total_pnl)}">${fmtINR(m.total_pnl)}</div></div>
+        <div class="kpi"><div class="kpi-label">Win Rate</div><div class="kpi-value">${m.win_rate||0}%</div></div>
+        <div class="kpi"><div class="kpi-label">Trades</div><div class="kpi-value">${m.total_trades||0}</div></div>
+        <div class="kpi"><div class="kpi-label">Return</div><div class="kpi-value ${colorClass(m.return_pct)}">${m.return_pct||0}%</div></div>
+        <div class="kpi"><div class="kpi-label">Profit Factor</div><div class="kpi-value">${m.profit_factor||0}</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-title">Equity Curve</div>
+          <div class="chart-wrap"><canvas id="btChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Trade Log (last 10)</div>
+          ${tl.length ? `<table><thead><tr><th>Entry</th><th>Exit</th><th>P&L</th><th>Reason</th></tr></thead><tbody>
+          ${tl.slice(-10).reverse().map(t => `<tr>
+            <td style="font-size:11px">${String(t.entry_date||'').slice(0,10)}</td>
+            <td style="font-size:11px">${String(t.exit_date||'').slice(0,10)}</td>
+            <td class="${colorClass(t.pnl)}">${fmtINR(t.pnl)}</td>
+            <td><span class="pill ${t.exit_reason==='stop_loss'?'red':t.pnl>0?'green':'amber'}">${(t.exit_reason||'').replace('_',' ')}</span></td>
+          </tr>`).join('')}
+          </tbody></table>` : '<div class="empty">No trades in this window</div>'}
+        </div>
+      </div>`;
+
+    // Draw equity chart
+    if (d.equity_curve?.length > 1) {
+      const ctx = document.getElementById('btChart').getContext('2d');
+      charts.bt = new Chart(ctx, {
+        type:'line',
+        data:{ labels: d.equity_curve.map((_,i)=>i),
+               datasets:[{data:d.equity_curve, borderColor:'#00d4ff', borderWidth:1.5,
+                          pointRadius:0, tension:.3, fill:true,
+                          backgroundColor:'rgba(0,212,255,.05)'}]},
+        options:{responsive:true,animation:false,
+          plugins:{legend:{display:false},tooltip:{callbacks:{label:v=>'₹'+v.raw.toLocaleString('en-IN')}}},
+          scales:{x:{display:false},y:{grid:{color:'#1e2a35'},ticks:{color:'#4a6070',font:{size:10},
+            callback:v=>'₹'+Math.round(v/1000)+'k'}}}}
+      });
+    }
+  } catch(e) { el.innerHTML = `<div class="empty">Error: ${e.message}</div>`; }
+}
+
+// ═══════════════════════════════════════════════════════════
+// PAPER TRADE
+// ═══════════════════════════════════════════════════════════
+async function startPaperTrade() {
+  if (!connected) { toast('Connect first', 'err'); return; }
+  const body = {
+    strategy_name: document.getElementById('pt-strategy').value,
+    symbol:        document.getElementById('pt-symbol').value,
+    capital:       +document.getElementById('pt-capital').value,
+  };
+  try {
+    await apiFetch('/paper-trade/start', 'POST', body);
+    toast('Paper trade started!', 'ok');
+    loadPaperStatus();
+  } catch(e) { toast('Error: ' + e.message, 'err'); }
+}
+
+async function loadPaperStatus() {
+  if (!connected) return;
+  try {
+    const d = await apiFetch('/paper-trade/status');
+    const el = document.getElementById('paperTradeStatus');
+    if (!d.paper_trades?.length) { el.innerHTML = '<div class="empty">No active paper trades</div>'; return; }
+    el.innerHTML = `<table><thead><tr><th>ID</th><th>Strategy</th><th>Symbol</th><th>Capital</th><th>P&L</th><th>Status</th></tr></thead><tbody>
+    ${d.paper_trades.map(t=>`<tr>
+      <td>#${t.id}</td><td>${t.strategy}</td><td>${t.symbol}</td>
+      <td>₹${(t.capital||0).toLocaleString('en-IN')}</td>
+      <td class="${colorClass(t.pnl_so_far)}">${fmtINR(t.pnl_so_far)}</td>
+      <td><span class="pill green">${t.status}</span></td>
+    </tr>`).join('')}
+    </tbody></table>`;
+  } catch(e) {}
+}
+
+// ═══════════════════════════════════════════════════════════
+// MANAGE BOTS
+// ═══════════════════════════════════════════════════════════
+async function loadBots() {
+  if (!connected) return;
+  try {
+    const d = await apiFetch('/strategies');
+    document.getElementById('botsList').innerHTML = `
+      <table><thead><tr><th>Name</th><th>Type</th><th>Parameters</th><th>Actions</th></tr></thead><tbody>
+      ${d.strategies.map(s=>`<tr>
+        <td style="font-weight:600">${s.name}</td>
+        <td><span class="pill blue">${s.type}</span></td>
+        <td style="font-size:11px;color:var(--muted)">${JSON.stringify(s.params)}</td>
+        <td><button class="btn danger" style="padding:4px 10px;font-size:10px" onclick="deleteBot('${s.name}')">✕ Remove</button></td>
+      </tr>`).join('')}
+      </tbody></table>`;
+  } catch(e) {}
+}
+
+async function addBot() {
+  if (!connected) { toast('Connect first', 'err'); return; }
+  const name   = document.getElementById('nb-name').value;
+  const type   = document.getElementById('nb-type').value;
+  const params = document.getElementById('nb-params').value;
+  if (!name) { toast('Enter a bot name', 'err'); return; }
+  let parsedParams = {};
+  try { if (params) parsedParams = JSON.parse(params); } catch { toast('Invalid JSON params', 'err'); return; }
+  try {
+    await apiFetch('/strategies', 'POST', {name, strategy_type:type, params:parsedParams});
+    toast(`Bot "${name}" added!`, 'ok');
+    loadBots(); populateStrategyDropdowns();
+  } catch(e) { toast('Error: ' + e.message, 'err'); }
+}
+
+async function deleteBot(name) {
+  if (!confirm(`Delete bot "${name}"?`)) return;
+  try {
+    await apiFetch(`/strategies/${name}`, 'DELETE');
+    toast(`Deleted "${name}"`, 'ok');
+    loadBots(); populateStrategyDropdowns();
+  } catch(e) { toast('Error: ' + e.message, 'err'); }
+}
+
+function updateParamHint() {
+  const hints = {
+    rsi:'{"period":10,"oversold":35,"overbought":65}',
+    ma_crossover:'{"fast":5,"slow":15}',
+    intraday_momentum:'{"breakout_bars":2,"ema_exit":3,"vol_multiplier":1.0}',
+    vwap_orb:'{"orb_bars":2,"vwap_window":5}',
+  };
+  const type = document.getElementById('nb-type').value;
+  document.getElementById('paramHint').textContent = hints[type] || '';
+  document.getElementById('nb-params').placeholder = hints[type] || '{}';
+}
+
+async function populateStrategyDropdowns() {
+  try {
+    const d = await apiFetch('/strategies');
+    const opts = d.strategies.map(s=>`<option value="${s.name}">${s.name} (${s.type})</option>`).join('');
+    document.getElementById('bt-strategy').innerHTML = opts;
+    document.getElementById('pt-strategy').innerHTML = opts;
+    loadBots();
+  } catch(e) {}
+}
+
+// Auto-refresh paper trades every 30s
+setInterval(()=>{ if(connected) loadPaperStatus(); }, 30000);
+</script>
+</body>
+</html>
